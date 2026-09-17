@@ -1,0 +1,253 @@
+======================================================================
+              DATA QUALITY REPORT
+======================================================================
+
+Dataset: employee_data.xlsx
+Generated: 2026-09-16 00:39:02
+
+----------------------------------------------------------------------
+1. DATA QUALITY SCORE
+----------------------------------------------------------------------
+Score : 88/100
+Status: Good
+
+----------------------------------------------------------------------
+2. DATASET SUMMARY
+----------------------------------------------------------------------
+Rows             : 10
+Columns          : 11
+Missing Values   : 2
+Duplicate Rows   : 0
+Numeric Columns  : 3
+Text Columns     : 8
+
+----------------------------------------------------------------------
+3. COLUMN PROFILE
+----------------------------------------------------------------------
+
+Column          : Employee_ID
+Data Type       : object
+Detected Type   : Text
+Special Type    : ID
+Total Values    : 10
+Missing Values  : 0
+Unique Values   : 10
+Missing %       : 0.0%
+
+
+Column          : Name
+Data Type       : object
+Detected Type   : Text
+Special Type    : None
+Total Values    : 10
+Missing Values  : 0
+Unique Values   : 9
+Missing %       : 0.0%
+
+
+Column          : Age
+Data Type       : float64
+Detected Type   : Numeric
+Special Type    : None
+Total Values    : 10
+Missing Values  : 1
+Unique Values   : 6
+Missing %       : 10.0%
+
+
+Column          : Gender
+Data Type       : object
+Detected Type   : Text
+Special Type    : None
+Total Values    : 10
+Missing Values  : 0
+Unique Values   : 1
+Missing %       : 0.0%
+
+
+Column          : Department
+Data Type       : object
+Detected Type   : Text
+Special Type    : None
+Total Values    : 10
+Missing Values  : 0
+Unique Values   : 3
+Missing %       : 0.0%
+
+
+Column          : Email
+Data Type       : object
+Detected Type   : Email
+Special Type    : Email
+Total Values    : 10
+Missing Values  : 0
+Unique Values   : 9
+Missing %       : 0.0%
+
+
+Column          : Phone
+Data Type       : float64
+Detected Type   : Numeric
+Special Type    : Phone
+Total Values    : 10
+Missing Values  : 1
+Unique Values   : 8
+Missing %       : 10.0%
+
+
+Column          : Salary
+Data Type       : int64
+Detected Type   : Numeric
+Special Type    : None
+Total Values    : 10
+Missing Values  : 0
+Unique Values   : 9
+Missing %       : 0.0%
+
+
+Column          : Joining_Date
+Data Type       : object
+Detected Type   : Date
+Special Type    : Date
+Total Values    : 10
+Missing Values  : 0
+Unique Values   : 9
+Missing %       : 0.0%
+
+
+Column          : City
+Data Type       : object
+Detected Type   : Text
+Special Type    : None
+Total Values    : 10
+Missing Values  : 0
+Unique Values   : 3
+Missing %       : 0.0%
+
+
+Column          : Status
+Data Type       : object
+Detected Type   : Text
+Special Type    : None
+Total Values    : 10
+Missing Values  : 0
+Unique Values   : 2
+Missing %       : 0.0%
+
+----------------------------------------------------------------------
+4. DETECTED DATA QUALITY ISSUES
+----------------------------------------------------------------------
+• Missing Values
+  Column : Age
+  Count  : 1
+  Details: 1 missing value(s) found.
+
+• Missing Values
+  Column : Phone
+  Count  : 1
+  Details: 1 missing value(s) found.
+
+• Potential Duplicates
+  Column : Multiple Columns
+  Count  : 2
+  Details: 2 row(s) appear to belong to potential duplicate groups.
+
+• Invalid Email
+  Column : Email
+  Count  : 1
+  Details: 1 invalid email value(s) found.
+
+----------------------------------------------------------------------
+5. MISSING VALUE ANALYSIS
+----------------------------------------------------------------------
+Employee_ID: 0 missing (0.0%)
+Name: 0 missing (0.0%)
+Age: 1 missing (10.0%)
+Gender: 0 missing (0.0%)
+Department: 0 missing (0.0%)
+Email: 0 missing (0.0%)
+Phone: 1 missing (10.0%)
+Salary: 0 missing (0.0%)
+Joining_Date: 0 missing (0.0%)
+City: 0 missing (0.0%)
+Status: 0 missing (0.0%)
+----------------------------------------------------------------------
+6. DUPLICATE ANALYSIS
+----------------------------------------------------------------------
+Exact duplicate rows       : 0
+Potential duplicate rows   : 2
+Potential duplicate groups : 1
+
+Note: Potential duplicates are flagged for review and are not automatically deleted.
+----------------------------------------------------------------------
+7. NUMERIC DATA ANALYSIS
+----------------------------------------------------------------------
+
+Column             : Age
+Minimum            : 21.0
+Maximum            : 26.0
+Mean               : 23.11
+Median             : 23.0
+Standard Deviation : 1.62
+
+
+Column             : Phone
+Minimum            : 9876543210.0
+Maximum            : 9876543218.0
+Mean               : 9876543213.67
+Median             : 9876543214.0
+Standard Deviation : 3.04
+
+
+Column             : Salary
+Minimum            : 33000.0
+Maximum            : 50000.0
+Mean               : 40400.0
+Median             : 39500.0
+Standard Deviation : 5581.72
+
+----------------------------------------------------------------------
+8. CATEGORICAL DATA ANALYSIS
+----------------------------------------------------------------------
+Column: Employee_ID
+Unique Values: 10
+Most Common Value: EMP001
+
+Column: Name
+Unique Values: 9
+Most Common Value: Rahul Kumar
+
+Column: Gender
+Unique Values: 1
+Most Common Value: Male
+
+Column: Department
+Unique Values: 3
+Most Common Value: IT
+
+Column: Email
+Unique Values: 9
+Most Common Value: rahul@gmail.com
+
+Column: Joining_Date
+Unique Values: 9
+Most Common Value: 2025-12-01 00:00:00
+
+Column: City
+Unique Values: 3
+Most Common Value: Hyderabad
+
+Column: Status
+Unique Values: 2
+Most Common Value: Active
+
+----------------------------------------------------------------------
+10. RECOMMENDATIONS
+----------------------------------------------------------------------
+• Review and handle missing values.
+• Review potential duplicate records before deleting them.
+• Review invalid email addresses.
+
+======================================================================
+                 END OF REPORT
+======================================================================

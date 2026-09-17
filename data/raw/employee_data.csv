@@ -1,0 +1,11 @@
+Employee_ID,Name,Age,Gender,Department,Email,Phone,Salary,Joining_Date,City,Status
+EMP001,Rahul Kumar,22,Male,IT,rahul@gmail.com,9876543210,35000,12/01/2025,Hyderabad,Active
+EMP002,Priya Sharma,,Female,HR,priya@gmail,9876543211,40000,15-02-2025,HYD,Active
+EMP003,Rahul Kumar,22,Male,IT,rahul@gmail.com,9876543210,35000,12/01/2025,Hyderabad,Active
+EMP004,Arjun Reddy,24,Male,Finance,arjun@gmail.com,9876543212,45000,20/02/2025,Hyderabad,Active
+EMP005,Sneha Rao,23,Female,IT,sneha@gmail.com,,42000,25/02/2025,Hyderabad,Active
+EMP006,Kiran,25,Male,HR,kiran@gmail.com,9876543214,38000,01/03/2025,Secunderabad,Inactive
+EMP007,Anjali,22,Female,Finance,anjali@gmail.com,9876543215,47000,05/03/2025,HYD,Active
+EMP008,Vinay Kumar,21,Male,IT,vinay@gmail.com,9876543216,33000,10/03/2025,Hyderabad,Active
+EMP009,Meena,23,Female,HR,meena@gmail.com,9876543217,39000,15/03/2025,Hyderabad,Active
+EMP010,Ravi,26,Male,Finance,ravi@gmail.com,9876543218,50000,20/03/2025,Secunderabad,Active
