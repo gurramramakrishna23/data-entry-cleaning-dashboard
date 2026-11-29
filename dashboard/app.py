@@ -1,3 +1,4 @@
+import importlib
 import io
 import sys
 from pathlib import Path
@@ -9,6 +10,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+
+import src.charts_3d as _charts_3d
+import src.ui as _ui
+
+importlib.reload(_charts_3d)
+importlib.reload(_ui)
 
 from src.charts_3d import (
     create_3d_before_after_chart,
