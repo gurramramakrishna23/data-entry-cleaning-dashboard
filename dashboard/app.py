@@ -3,7 +3,6 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-import plotly.express as px
 import streamlit as st
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -11,98 +10,48 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.file_loader import (
-    load_dataset,
-    validate_dataset,
-    get_dataset_summary,
+from src.charts_3d import (
+    create_3d_before_after_chart,
+    create_3d_column_health_chart,
+    create_issue_bar_chart,
+    render_3d_data_explorer,
+    render_numeric_and_categorical_charts,
 )
-
+from src.data_cleaner import clean_dataset
 from src.data_inspector import (
-    get_column_profile,
     detect_data_quality_issues,
     detect_duplicate_groups,
+    get_column_profile,
 )
-
-from src.data_cleaner import clean_dataset
-
 from src.data_quality_report import (
-    generate_report,
     calculate_quality_score,
+    generate_report,
     get_quality_label,
 )
+from src.file_loader import get_dataset_summary, load_dataset, validate_dataset
+from src.ui import (
+    apply_premium_theme,
+    make_display_safe,
+    render_brand,
+    render_hero,
+    render_kpi_row,
+    render_section_header,
+    render_status_badge,
+    render_workflow_cards,
+)
 
-
-# ============================================================
-# PAGE CONFIGURATION
-# ============================================================
 
 st.set_page_config(
-    page_title="Data Cleaning & Quality Platform",
-    page_icon="🧹",
+    page_title="DataFlow 3D — Data Cleaning & Quality Platform",
+    page_icon="🧊",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-
-# ============================================================
-# HELPER FUNCTIONS
-# ============================================================
-
-def make_display_safe(df):
-    """
-    Prepare a DataFrame for safe Streamlit display.
-
-    Mixed Python types inside object columns can cause
-    PyArrow serialization problems.
-
-    This function only changes the display copy.
-    The original DataFrame remains unchanged.
-    """
-
-    if df is None:
-        return df
-
-    display_df = df.copy()
-
-    for column in display_df.columns:
-
-        if display_df[column].dtype != "object":
-            continue
-
-        non_null = display_df[column].dropna()
-
-        if non_null.empty:
-            continue
-
-        python_types = (
-            non_null.map(type).nunique()
-        )
-
-        if python_types > 1:
-
-            def convert_value(value):
-
-                if pd.isna(value):
-                    return value
-
-                if isinstance(
-                    value,
-                    pd.Timestamp,
-                ):
-                    return value.isoformat()
-
-                return str(value)
-
-            display_df[column] = (
-                display_df[column]
-                .map(convert_value)
-            )
-
-    return display_df
+apply_premium_theme()
 
 
 def clear_cleaning_state():
-
     keys_to_remove = [
         "cleaned_df",
         "cleaning_log",
@@ -111,1325 +60,438 @@ def clear_cleaning_state():
         "dataset_key",
         "quality_report",
     ]
-
     for key in keys_to_remove:
-
         if key in st.session_state:
             del st.session_state[key]
 
 
-def build_issue_chart(issues):
-
-    issue_types = [
-        "Missing Values",
-        "Duplicate Rows",
-        "Potential Duplicates",
-        "Invalid Email",
-        "Extra Whitespace",
-    ]
-
-    counts = []
-
-    for issue_type in issue_types:
-
-        count = sum(
-            issue["issue"] == issue_type
-            for issue in issues
-        )
-
-        counts.append(count)
-
-    chart_df = pd.DataFrame(
-        {
-            "Issue Type": issue_types,
-            "Count": counts,
-        }
-    )
-
-    chart_df = chart_df[
-        chart_df["Count"] > 0
-    ]
-
-    return chart_df
-
-
 # ============================================================
-# HEADER
+# SIDEBAR & HERO
 # ============================================================
 
-st.title(
-    "🧹 Data Cleaning & Quality Platform"
+render_brand("3D Data Quality Studio")
+
+render_hero(
+    eyebrow="DATAFLOW 3D PLATFORM",
+    title="Clean, Inspect & Explore",
+    highlighted_title="in Interactive 3D.",
+    description=(
+        "Upload CSV or Excel datasets to profile schema health in 3D space, "
+        "auto-clean anomalies, run in-memory SQL analytics, and export "
+        "production-ready files."
+    ),
+    pills=[
+        "3D Quality Landscape",
+        "Auto Data Cleaning",
+        "Multi-Axis 3D Explorer",
+        "SQLite Studio",
+        "CSV & XLSX Export",
+    ],
 )
-
-st.markdown(
-    """
-    ### Turn raw data into analysis-ready data
-
-    Upload a CSV or Excel dataset and automatically:
-
-    **Upload → Inspect → Detect → Clean → Analyze → Report → Export**
-    """
-)
-
-
-# ============================================================
-# SIDEBAR
-# ============================================================
 
 with st.sidebar:
-
-    st.header("📁 Choose Dataset")
-
+    st.subheader("Dataset Source")
     dataset_mode = st.radio(
-        "Dataset source",
+        "Choose input source",
         [
             "🎯 Demo Employee Dataset",
             "📤 Upload Your Own Dataset",
         ],
     )
-
     st.markdown("---")
-
-    st.caption("Supported formats")
-
-    st.write("• CSV")
-    st.write("• Excel (.xlsx)")
-
-    st.markdown("---")
-
-    st.caption(
-        "💡 Use the demo dataset first to explore "
-        "the complete workflow."
-    )
-
-
-# ============================================================
-# DATASET LOADING
-# ============================================================
+    st.caption("Supported Formats: CSV, Excel (.xlsx)")
 
 if dataset_mode == "🎯 Demo Employee Dataset":
-
-    demo_file = (
-        PROJECT_ROOT
-        / "data"
-        / "raw"
-        / "employee_data.xlsx"
-    )
-
+    demo_file = PROJECT_ROOT / "data" / "raw" / "employee_data.xlsx"
     if not demo_file.exists():
-
-        st.error(
-            "Demo dataset not found."
-        )
-
-        st.code(
-            str(demo_file)
-        )
-
+        st.error("Demo dataset not found.")
+        st.code(str(demo_file))
         st.stop()
 
     try:
-
-        df = pd.read_excel(
-            demo_file
-        )
-
-        dataset_name = (
-            "Demo Employee Dataset"
-        )
-
-        source_filename = (
-            demo_file.name
-        )
-
+        df = pd.read_excel(demo_file)
+        dataset_name = "Demo Employee Dataset"
+        source_filename = demo_file.name
     except Exception as error:
-
-        st.error(
-            f"Unable to load demo dataset: {error}"
-        )
-
+        st.error(f"Unable to load demo dataset: {error}")
         st.stop()
 
-    st.sidebar.success(
-        "Demo dataset loaded"
+    st.sidebar.success("Demo dataset loaded")
+    st.sidebar.caption(
+        "Contains intentional missing cells, duplicates, and invalid emails for testing."
     )
-
-    st.sidebar.info(
-        "This dataset contains intentional "
-        "data-quality problems."
-    )
-
 else:
-
     uploaded_file = st.sidebar.file_uploader(
         "Upload your raw dataset",
-        type=[
-            "csv",
-            "xlsx",
-        ],
-        help=(
-            "Upload a CSV or Excel file "
-            "for automatic inspection and cleaning."
-        ),
+        type=["csv", "xlsx"],
+        help="Upload a CSV or Excel file for 3D inspection and cleaning.",
     )
 
     if uploaded_file is None:
-
-        st.info(
-            "👆 Upload a CSV or Excel file "
-            "from the sidebar to begin."
+        st.info("Upload a CSV or Excel file in the sidebar—or select the Demo Dataset—to begin.")
+        render_section_header(
+            "How the 3D Workspace Flows",
+            "Four automated stages from raw spreadsheet to SQL-ready export",
         )
-
-        st.markdown("---")
-
-        st.subheader(
-            "🚀 How the platform works"
+        render_workflow_cards(
+            [
+                {
+                    "step": "01 / UPLOAD",
+                    "title": "Ingest CSV or Excel",
+                    "desc": "Automatic format parsing, validation, and type detection.",
+                },
+                {
+                    "step": "02 / 3D HEALTH",
+                    "title": "Rotate Column Metrics",
+                    "desc": "Inspect completeness, uniqueness, and missing clusters in 3D.",
+                },
+                {
+                    "step": "03 / CLEAN",
+                    "title": "One-Click Repair",
+                    "desc": "Standardize headers, deduplicate, fix emails, and log every step.",
+                },
+                {
+                    "step": "04 / EXPLORE & SQL",
+                    "title": "3D Plots & Export",
+                    "desc": "Explore multi-axis 3D scatter views, query with SQL, and download.",
+                },
+            ]
         )
-
-        col1, col2, col3, col4 = st.columns(4)
-
-        with col1:
-
-            st.markdown(
-                "### 1️⃣ Upload"
-            )
-
-            st.write(
-                "Upload your raw CSV or Excel dataset."
-            )
-
-        with col2:
-
-            st.markdown(
-                "### 2️⃣ Inspect"
-            )
-
-            st.write(
-                "Automatically profile your dataset."
-            )
-
-        with col3:
-
-            st.markdown(
-                "### 3️⃣ Clean"
-            )
-
-            st.write(
-                "Automatically handle common data issues."
-            )
-
-        with col4:
-
-            st.markdown(
-                "### 4️⃣ Analyze"
-            )
-
-            st.write(
-                "Explore data and run SQL analysis."
-            )
-
-        st.markdown("---")
-
-        st.subheader(
-            "✨ Automatic Detection"
-        )
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-
-            st.markdown(
-                """
-                **Data Structure**
-
-                - Numeric columns
-                - Text columns
-                - Date columns
-                - Email columns
-                - Boolean columns
-                - ID columns
-                """
-            )
-
-        with col2:
-
-            st.markdown(
-                """
-                **Data Quality**
-
-                - Missing values
-                - Duplicate rows
-                - Potential duplicates
-                - Invalid emails
-                - Extra whitespace
-                - Type inconsistencies
-                """
-            )
-
-        st.markdown("---")
-
-        st.info(
-            "💡 Try the **Demo Employee Dataset** "
-            "to see the complete workflow."
-        )
-
         st.stop()
 
     try:
-
-        df = load_dataset(
-            uploaded_file
-        )
-
-        dataset_name = (
-            uploaded_file.name
-        )
-
-        source_filename = (
-            uploaded_file.name
-        )
-
+        df = load_dataset(uploaded_file)
+        dataset_name = uploaded_file.name
+        source_filename = uploaded_file.name
     except ValueError as error:
-
-        st.error(
-            str(error)
-        )
-
+        st.error(str(error))
         st.stop()
 
-    st.sidebar.success(
-        f"Loaded: {uploaded_file.name}"
-    )
+    st.sidebar.success(f"Loaded: {uploaded_file.name}")
 
-
-# ============================================================
-# VALIDATE DATASET
-# ============================================================
-
-is_valid, validation_message = (
-    validate_dataset(df)
-)
-
+is_valid, validation_message = validate_dataset(df)
 if not is_valid:
-
-    st.error(
-        validation_message
-    )
-
+    st.error(validation_message)
     st.stop()
 
-
-# ============================================================
-# SESSION STATE
-# ============================================================
-
-current_dataset_key = (
-    f"{dataset_mode}|"
-    f"{source_filename}|"
-    f"{len(df)}|"
-    f"{len(df.columns)}"
-)
-
-previous_dataset_key = (
-    st.session_state.get(
-        "dataset_key"
-    )
-)
-
-if (
-    previous_dataset_key is not None
-    and previous_dataset_key
-    != current_dataset_key
-):
-
+current_dataset_key = f"{dataset_mode}|{source_filename}|{len(df)}|{len(df.columns)}"
+if st.session_state.get("dataset_key") not in (None, current_dataset_key):
     clear_cleaning_state()
 
-st.session_state[
-    "dataset_key"
-] = current_dataset_key
+st.session_state["dataset_key"] = current_dataset_key
+st.session_state["original_df"] = df
+st.session_state["dataset_name"] = dataset_name
 
-st.session_state[
-    "original_df"
-] = df
+summary = get_dataset_summary(df)
+quality_score = calculate_quality_score(df)
+quality_label = get_quality_label(quality_score)
+issues = detect_data_quality_issues(df)
+potential_duplicates = detect_duplicate_groups(df)
 
-st.session_state[
-    "dataset_name"
-] = dataset_name
+render_status_badge(
+    f"Active Dataset: {dataset_name} · {summary['rows']:,} rows × {summary['columns']:,} columns"
+)
 
+render_kpi_row(
+    [
+        {
+            "label": "Total Rows",
+            "value": f"{summary['rows']:,}",
+            "description": "Loaded records",
+            "icon": "▤",
+        },
+        {
+            "label": "Columns",
+            "value": f"{summary['columns']:,}",
+            "description": f"{summary['numeric_columns']} numeric · {summary['text_columns']} text",
+            "icon": "▥",
+        },
+        {
+            "label": "Missing Values",
+            "value": f"{summary['missing_values']:,}",
+            "description": "Null or blank cells",
+            "icon": "⚠",
+        },
+        {
+            "label": "Duplicate Rows",
+            "value": f"{summary['duplicate_rows']:,}",
+            "description": f"{len(potential_duplicates)} potential matches",
+            "icon": "⧉",
+        },
+        {
+            "label": "Quality Score",
+            "value": f"{quality_score}/100",
+            "description": quality_label,
+            "icon": "✦",
+        },
+    ]
+)
+
+st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
+
+tab_overview, tab_audit, tab_clean, tab_explore, tab_export = st.tabs(
+    [
+        "📊 Overview & 3D Health",
+        "⚠️ Quality Audit",
+        "🧹 Clean & Compare",
+        "🧊 3D Explorer & Charts",
+        "📄 Report & Export",
+    ]
+)
 
 # ============================================================
-# DATASET MODE MESSAGE
+# TAB 1: OVERVIEW & 3D HEALTH
 # ============================================================
 
-if dataset_mode == "🎯 Demo Employee Dataset":
-
-    st.info(
-        """
-        🎯 **Demo Mode**
-
-        This built-in employee dataset intentionally contains
-        data-quality issues such as missing values, inconsistent
-        values, duplicate records, and an invalid email.
-        """
+with tab_overview:
+    render_section_header(
+        "Dataset Quality Score & 3D Column Landscape",
+        "Drag, zoom, and hover each 3D column node to inspect completeness and uniqueness",
     )
 
-else:
-
-    st.success(
-        f"📤 **Uploaded:** {source_filename}"
-    )
-
-
-# ============================================================
-# DATASET OVERVIEW
-# ============================================================
-
-summary = get_dataset_summary(
-    df
-)
-
-quality_score = calculate_quality_score(
-    df
-)
-
-quality_label = get_quality_label(
-    quality_score
-)
-
-st.markdown("---")
-
-st.subheader(
-    "📊 Dataset Overview"
-)
-
-col1, col2, col3, col4, col5, col6 = (
-    st.columns(6)
-)
-
-with col1:
-
-    st.metric(
-        "Rows",
-        f"{summary['rows']:,}",
-    )
-
-with col2:
-
-    st.metric(
-        "Columns",
-        f"{summary['columns']:,}",
-    )
-
-with col3:
-
-    st.metric(
-        "Missing Values",
-        f"{summary['missing_values']:,}",
-    )
-
-with col4:
-
-    st.metric(
-        "Duplicate Rows",
-        f"{summary['duplicate_rows']:,}",
-    )
-
-with col5:
-
-    st.metric(
-        "Numeric Columns",
-        f"{summary['numeric_columns']:,}",
-    )
-
-with col6:
-
-    st.metric(
-        "Text Columns",
-        f"{summary['text_columns']:,}",
-    )
-
-
-# ============================================================
-# QUALITY SCORE
-# ============================================================
-
-st.markdown("---")
-
-st.subheader(
-    "🎯 Data Quality Score"
-)
-
-score_col1, score_col2 = (
-    st.columns([1, 2])
-)
-
-with score_col1:
-
-    st.metric(
-        "Quality Score",
-        f"{quality_score}/100",
-    )
-
-    st.caption(
-        quality_label
-    )
-
-with score_col2:
-
-    st.progress(
-        quality_score / 100
-    )
-
-    if quality_score >= 90:
-
-        st.success(
-            "Your dataset is in excellent condition."
-        )
-
-    elif quality_score >= 75:
-
-        st.info(
-            "Your dataset is generally good, "
-            "but some improvements may be useful."
-        )
-
-    elif quality_score >= 50:
-
-        st.warning(
-            "Your dataset needs cleaning "
-            "before analysis."
-        )
-
-    else:
-
-        st.error(
-            "Your dataset contains significant "
-            "quality problems."
-        )
-
-
-# ============================================================
-# ORIGINAL DATASET
-# ============================================================
-
-st.markdown("---")
-
-st.subheader(
-    "📄 Original Dataset"
-)
-
-safe_original_df = make_display_safe(
-    df
-)
-
-st.dataframe(
-    safe_original_df,
-    width="stretch",
-    hide_index=True,
-)
-
-
-# ============================================================
-# AUTOMATIC DATA PROFILE
-# ============================================================
-
-st.markdown("---")
-
-st.subheader(
-    "🔍 Automatic Data Profile"
-)
-
-profile = get_column_profile(
-    df
-)
-
-safe_profile = make_display_safe(
-    profile
-)
-
-st.dataframe(
-    safe_profile,
-    width="stretch",
-    hide_index=True,
-)
-
-
-# ============================================================
-# DATA QUALITY ISSUES
-# ============================================================
-
-st.markdown("---")
-
-st.subheader(
-    "⚠️ Detected Data Quality Issues"
-)
-
-issues = detect_data_quality_issues(
-    df
-)
-
-if issues:
-
-    missing_issues = sum(
-        issue["issue"]
-        == "Missing Values"
-        for issue in issues
-    )
-
-    duplicate_issues = sum(
-        issue["issue"]
-        == "Duplicate Rows"
-        for issue in issues
-    )
-
-    potential_duplicate_issues = sum(
-        issue["issue"]
-        == "Potential Duplicates"
-        for issue in issues
-    )
-
-    email_issues = sum(
-        issue["issue"]
-        == "Invalid Email"
-        for issue in issues
-    )
-
-    whitespace_issues = sum(
-        issue["issue"]
-        == "Extra Whitespace"
-        for issue in issues
-    )
-
-    col1, col2, col3, col4, col5 = (
-        st.columns(5)
-    )
-
-    with col1:
-
-        st.metric(
-            "Missing",
-            missing_issues,
-        )
-
-    with col2:
-
-        st.metric(
-            "Duplicates",
-            duplicate_issues,
-        )
-
-    with col3:
-
-        st.metric(
-            "Potential Duplicates",
-            potential_duplicate_issues,
-        )
-
-    with col4:
-
-        st.metric(
-            "Invalid Emails",
-            email_issues,
-        )
-
-    with col5:
-
-        st.metric(
-            "Whitespace",
-            whitespace_issues,
-        )
-
-    issues_df = pd.DataFrame(
-        issues
-    )
-
-    st.dataframe(
-        issues_df,
-        width="stretch",
-        hide_index=True,
-    )
-
-    issue_chart = build_issue_chart(
-        issues
-    )
-
-    if not issue_chart.empty:
-
-        fig = px.bar(
-            issue_chart,
-            x="Issue Type",
-            y="Count",
-            title="Detected Quality Issues",
-        )
-
-        st.plotly_chart(
-            fig,
-            width="stretch",
-        )
-
-else:
-
-    st.success(
-        "🎉 No common data-quality issues were detected."
-    )
-
-
-# ============================================================
-# POTENTIAL DUPLICATES
-# ============================================================
-
-st.markdown("---")
-
-st.subheader(
-    "🔎 Potential Duplicate Records"
-)
-
-potential_duplicates = (
-    detect_duplicate_groups(df)
-)
-
-if potential_duplicates.empty:
-
-    st.success(
-        "✅ No potential duplicate records were detected."
-    )
-
-else:
-
-    st.warning(
-        f"⚠️ {len(potential_duplicates)} record(s) "
-        "may be duplicates and should be reviewed."
-    )
-
-    st.info(
-        """
-        Potential duplicates are flagged for human review.
-        They are **NOT automatically deleted**.
-        """
-    )
-
-    safe_duplicates = (
-        make_display_safe(
-            potential_duplicates
-        )
-    )
-
-    st.dataframe(
-        safe_duplicates,
-        width="stretch",
-        hide_index=True,
-    )
-
-    st.caption(
-        "Identifier columns such as ID or Employee_ID "
-        "are ignored when looking for potential duplicates."
-    )
-
-
-# ============================================================
-# AUTOMATIC CLEANING
-# ============================================================
-
-st.markdown("---")
-
-st.subheader(
-    "🧹 Automatic Cleaning"
-)
-
-st.write(
-    """
-    The cleaning engine performs generic transformations:
-
-    **Column names → duplicates → whitespace → numeric types
-    → dates → booleans → categories → emails → missing values**
-    """
-)
-
-if st.button(
-    "🚀 Clean Dataset",
-    type="primary",
-    width="stretch",
-):
-
-    with st.spinner(
-        "Inspecting and cleaning your dataset..."
-    ):
-
-        cleaned_df, cleaning_log = (
-            clean_dataset(df)
-        )
-
-    st.session_state[
-        "cleaned_df"
-    ] = cleaned_df
-
-    st.session_state[
-        "cleaning_log"
-    ] = cleaning_log
-
-    st.session_state[
-        "original_df"
-    ] = df
-
-    st.session_state[
-        "dataset_name"
-    ] = dataset_name
-
-    st.success(
-        "✅ Dataset cleaning completed successfully!"
-    )
-
-
-# ============================================================
-# CLEANING RESULTS
-# ============================================================
-
-if "cleaned_df" in st.session_state:
-
-    cleaned_df = (
-        st.session_state[
-            "cleaned_df"
-        ]
-    )
-
-    cleaning_log = (
-        st.session_state[
-            "cleaning_log"
-        ]
-    )
-
-    original_df = (
-        st.session_state[
-            "original_df"
-        ]
-    )
-
-    cleaned_quality_score = (
-        calculate_quality_score(
-            cleaned_df
-        )
-    )
-
-    cleaned_quality_label = (
-        get_quality_label(
-            cleaned_quality_score
-        )
-    )
-
-    st.markdown("---")
-
-    st.subheader(
-        "✨ Cleaning Results"
-    )
-
-    before_score_col, after_score_col = (
-        st.columns(2)
-    )
-
-    with before_score_col:
-
-        st.metric(
-            "Before Cleaning",
-            f"{quality_score}/100",
-        )
-
-        st.caption(
-            quality_label
-        )
-
-    with after_score_col:
-
-        score_difference = (
-            cleaned_quality_score
-            - quality_score
-        )
-
-        st.metric(
-            "After Cleaning",
-            f"{cleaned_quality_score}/100",
-            delta=score_difference,
-        )
-
-        st.caption(
-            cleaned_quality_label
-        )
-
-    # --------------------------------------------------------
-    # BEFORE / AFTER
-    # --------------------------------------------------------
-
-    before_missing = int(
-        original_df.isnull()
-        .sum()
-        .sum()
-    )
-
-    after_missing = int(
-        cleaned_df.isnull()
-        .sum()
-        .sum()
-    )
-
-    before_duplicates = int(
-        original_df.duplicated()
-        .sum()
-    )
-
-    after_duplicates = int(
-        cleaned_df.duplicated()
-        .sum()
-    )
-
-    before_rows = len(
-        original_df
-    )
-
-    after_rows = len(
-        cleaned_df
-    )
-
-    before_columns = len(
-        original_df.columns
-    )
-
-    after_columns = len(
-        cleaned_df.columns
-    )
-
-    st.markdown("---")
-
-    st.subheader(
-        "📈 Before vs After"
-    )
-
-    col1, col2, col3, col4 = (
-        st.columns(4)
-    )
-
-    with col1:
-
-        st.metric(
-            "Rows",
-            after_rows,
-            delta=(
-                after_rows
-                - before_rows
-            ),
-        )
-
-    with col2:
-
-        st.metric(
-            "Missing Values",
-            after_missing,
-            delta=(
-                after_missing
-                - before_missing
-            ),
-        )
-
-    with col3:
-
-        st.metric(
-            "Duplicate Rows",
-            after_duplicates,
-            delta=(
-                after_duplicates
-                - before_duplicates
-            ),
-        )
-
-    with col4:
-
-        st.metric(
-            "Columns",
-            after_columns,
-            delta=(
-                after_columns
-                - before_columns
-            ),
-        )
-
-    # --------------------------------------------------------
-    # CLEANING LOG
-    # --------------------------------------------------------
-
-    st.markdown("---")
-
-    st.subheader(
-        "📋 Cleaning Operations"
-    )
-
-    if cleaning_log:
-
-        cleaning_log_df = (
-            pd.DataFrame(
-                cleaning_log
-            )
-        )
-
+    score_col, bar_col = st.columns([1, 2.2])
+    with score_col:
+        st.metric("Current Quality Score", f"{quality_score}/100", delta=quality_label)
+    with bar_col:
+        st.progress(quality_score / 100)
+        if quality_score >= 90:
+            st.success("Your dataset is in excellent condition.")
+        elif quality_score >= 75:
+            st.info("Generally clean, with a few targeted improvements available.")
+        elif quality_score >= 50:
+            st.warning("Cleaning is recommended before running analytics.")
+        else:
+            st.error("Dataset contains significant quality issues—run Auto Cleaning.")
+
+    health_3d_fig = create_3d_column_health_chart(df)
+    if health_3d_fig is not None:
+        st.plotly_chart(health_3d_fig, width="stretch")
+
+    view_raw, view_profile = st.tabs(["📄 Raw Dataset Preview", "🔍 Column Profile"])
+    with view_raw:
+        st.dataframe(make_display_safe(df), width="stretch", hide_index=True)
+    with view_profile:
         st.dataframe(
-            cleaning_log_df,
+            make_display_safe(get_column_profile(df)),
             width="stretch",
             hide_index=True,
         )
 
+# ============================================================
+# TAB 2: QUALITY AUDIT
+# ============================================================
+
+with tab_audit:
+    render_section_header(
+        "Detected Data Quality Issues",
+        "Automated scan for missing cells, exact/fuzzy duplicates, invalid emails, and whitespace",
+    )
+
+    if issues:
+        issue_counts = [
+            ("Missing", "Missing Values", "🕳️"),
+            ("Duplicates", "Duplicate Rows", "📑"),
+            ("Potential Dupes", "Potential Duplicates", "🔎"),
+            ("Invalid Emails", "Invalid Email", "✉️"),
+            ("Whitespace", "Extra Whitespace", "␣"),
+        ]
+        render_kpi_row(
+            [
+                {
+                    "label": label,
+                    "value": sum(item["issue"] == key for item in issues),
+                    "description": key,
+                    "icon": icon,
+                }
+                for label, key, icon in issue_counts
+            ]
+        )
+
+        st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
+        chart_col, table_col = st.columns([1.05, 1.25])
+        with chart_col:
+            issue_fig = create_issue_bar_chart(issues)
+            if issue_fig is not None:
+                st.plotly_chart(issue_fig, width="stretch")
+        with table_col:
+            st.dataframe(pd.DataFrame(issues), width="stretch", hide_index=True)
     else:
-
-        st.info(
-            "No cleaning operations were required."
-        )
-
-    # --------------------------------------------------------
-    # CLEANED DATA
-    # --------------------------------------------------------
+        st.success("No common data-quality issues were detected.")
 
     st.markdown("---")
-
-    st.subheader(
-        "✨ Cleaned Dataset"
+    render_section_header(
+        "Potential Duplicate Records",
+        "Flagged for human review—never deleted automatically",
     )
-
-    safe_cleaned_df = (
-        make_display_safe(
-            cleaned_df
+    if potential_duplicates.empty:
+        st.success("No potential duplicate records were detected.")
+    else:
+        st.warning(
+            f"{len(potential_duplicates)} record(s) share matching non-ID attributes."
         )
-    )
-
-    st.dataframe(
-        safe_cleaned_df,
-        width="stretch",
-        hide_index=True,
-    )
-
-    # --------------------------------------------------------
-    # NUMERIC ANALYSIS
-    # --------------------------------------------------------
-
-    numeric_columns = (
-        cleaned_df
-        .select_dtypes(
-            include="number"
-        )
-        .columns
-        .tolist()
-    )
-
-    if numeric_columns:
-
-        st.markdown("---")
-
-        st.subheader(
-            "📊 Numeric Data Analysis"
+        st.dataframe(
+            make_display_safe(potential_duplicates),
+            width="stretch",
+            hide_index=True,
         )
 
-        selected_numeric = (
-            st.selectbox(
-                "Select a numeric column",
-                numeric_columns,
+# ============================================================
+# TAB 3: CLEAN & COMPARE
+# ============================================================
+
+with tab_clean:
+    render_section_header(
+        "Automated Cleaning Pipeline",
+        "Column names → duplicates → whitespace → numbers → dates → booleans → categories → emails → nulls",
+    )
+
+    if st.button("🚀 Clean Dataset Now", type="primary", width="stretch"):
+        with st.spinner("Inspecting and cleaning dataset..."):
+            cleaned_df, cleaning_log = clean_dataset(df)
+        st.session_state["cleaned_df"] = cleaned_df
+        st.session_state["cleaning_log"] = cleaning_log
+        st.session_state["original_df"] = df
+        st.session_state["dataset_name"] = dataset_name
+        st.success("Dataset cleaning completed successfully!")
+
+    if "cleaned_df" in st.session_state:
+        cleaned_df = st.session_state["cleaned_df"]
+        cleaning_log = st.session_state.get("cleaning_log", [])
+        original_df = st.session_state["original_df"]
+
+        cleaned_score = calculate_quality_score(cleaned_df)
+        cleaned_label = get_quality_label(cleaned_score)
+
+        before_missing = int(original_df.isnull().sum().sum())
+        after_missing = int(cleaned_df.isnull().sum().sum())
+        before_dups = int(original_df.duplicated().sum())
+        after_dups = int(cleaned_df.duplicated().sum())
+
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric(
+            "Quality Score",
+            f"{cleaned_score}/100",
+            delta=cleaned_score - quality_score,
+        )
+        c2.metric("Rows", f"{len(cleaned_df):,}", delta=len(cleaned_df) - len(original_df))
+        c3.metric("Missing Cells", f"{after_missing:,}", delta=after_missing - before_missing)
+        c4.metric("Duplicates", f"{after_dups:,}", delta=after_dups - before_dups)
+        st.caption(f"Cleaned Status: **{cleaned_label}**")
+
+        comp_3d_fig = create_3d_before_after_chart(original_df, cleaned_df)
+        st.plotly_chart(comp_3d_fig, width="stretch")
+
+        sub_cleaned, sub_log = st.tabs(["✨ Cleaned Dataset", "📋 Operations Log"])
+        with sub_cleaned:
+            st.dataframe(make_display_safe(cleaned_df), width="stretch", hide_index=True)
+        with sub_log:
+            if cleaning_log:
+                st.dataframe(pd.DataFrame(cleaning_log), width="stretch", hide_index=True)
+            else:
+                st.info("No cleaning transformations were needed.")
+    else:
+        st.info("Click **Clean Dataset Now** above to generate cleaned results and 3D comparisons.")
+
+# ============================================================
+# TAB 4: 3D EXPLORER & CHARTS
+# ============================================================
+
+with tab_explore:
+    render_section_header(
+        "Interactive 3D Multi-Axis Explorer",
+        "Rotate, zoom, and color-code records across numeric and categorical dimensions",
+    )
+
+    if "cleaned_df" in st.session_state:
+        explore_source = st.radio(
+            "Dataset version to visualize",
+            ["✨ Cleaned Dataset", "📄 Original Dataset"],
+            horizontal=True,
+            key="home_explore_version",
+        )
+        active_plot_df = (
+            st.session_state["cleaned_df"]
+            if explore_source == "✨ Cleaned Dataset"
+            else df
+        )
+    else:
+        active_plot_df = df
+
+    render_3d_data_explorer(active_plot_df, key_prefix="home")
+
+    st.markdown("---")
+    render_section_header(
+        "2D Feature Distributions",
+        "Inspect individual numeric histograms and categorical frequencies",
+    )
+    render_numeric_and_categorical_charts(active_plot_df, key_prefix="home")
+
+# ============================================================
+# TAB 5: REPORT & EXPORT
+# ============================================================
+
+with tab_export:
+    render_section_header(
+        "Quality Report & Export Studio",
+        "Generate an audit summary or download the cleaned dataset as CSV or Excel",
+    )
+
+    if st.button("📄 Generate Quality Report", width="stretch"):
+        with st.spinner("Generating quality report..."):
+            report = generate_report(
+                df=df,
+                dataset_name=dataset_name,
+                cleaning_log=st.session_state.get("cleaning_log"),
+                cleaned_df=st.session_state.get("cleaned_df"),
             )
+        st.session_state["quality_report"] = report
+        st.success("Quality report generated!")
+
+    if "quality_report" in st.session_state:
+        report = st.session_state["quality_report"]
+        with st.expander("Preview Full Quality Report", expanded=True):
+            st.code(report, language="text")
+
+        st.download_button(
+            label="⬇️ Download Quality Report (.txt)",
+            data=report.encode("utf-8"),
+            file_name=f"{Path(source_filename).stem}_data_quality_report.txt",
+            mime="text/plain",
+            width="stretch",
         )
 
-        numeric_data = (
-            cleaned_df[
-                [selected_numeric]
-            ]
-            .dropna()
-        )
+    st.markdown("---")
+    if "cleaned_df" in st.session_state:
+        cleaned_df = st.session_state["cleaned_df"]
+        cleaning_log = st.session_state.get("cleaning_log", [])
+        stem = Path(source_filename).stem
 
-        if not numeric_data.empty:
-
-            fig = px.histogram(
-                numeric_data,
-                x=selected_numeric,
-                title=(
-                    f"Distribution of "
-                    f"{selected_numeric}"
-                ),
-            )
-
-            st.plotly_chart(
-                fig,
+        dl_csv, dl_xlsx = st.columns(2)
+        with dl_csv:
+            st.download_button(
+                label="⬇️ Download Cleaned CSV",
+                data=cleaned_df.to_csv(index=False).encode("utf-8"),
+                file_name=f"{stem}_cleaned.csv",
+                mime="text/csv",
                 width="stretch",
             )
-
-    # --------------------------------------------------------
-    # CATEGORICAL ANALYSIS
-    # --------------------------------------------------------
-
-    categorical_columns = (
-        cleaned_df
-        .select_dtypes(
-            include=[
-                "object",
-                "string",
-                "category",
-            ]
-        )
-        .columns
-        .tolist()
-    )
-
-    if categorical_columns:
-
-        st.markdown("---")
-
-        st.subheader(
-            "📊 Categorical Data Analysis"
-        )
-
-        selected_category = (
-            st.selectbox(
-                "Select a categorical column",
-                categorical_columns,
-            )
-        )
-
-        category_counts = (
-            cleaned_df[
-                selected_category
-            ]
-            .astype(str)
-            .value_counts()
-            .head(20)
-            .reset_index()
-        )
-
-        category_counts.columns = [
-            selected_category,
-            "Count",
-        ]
-
-        if not category_counts.empty:
-
-            fig = px.bar(
-                category_counts,
-                x=selected_category,
-                y="Count",
-                title=(
-                    f"Distribution of "
-                    f"{selected_category}"
-                ),
-            )
-
-            st.plotly_chart(
-                fig,
+        with dl_xlsx:
+            excel_buffer = io.BytesIO()
+            with pd.ExcelWriter(excel_buffer, engine="openpyxl") as writer:
+                cleaned_df.to_excel(writer, index=False, sheet_name="CleanedData")
+                if cleaning_log:
+                    pd.DataFrame(cleaning_log).to_excel(
+                        writer, index=False, sheet_name="CleaningLog"
+                    )
+            st.download_button(
+                label="⬇️ Download Cleaned Excel (.xlsx)",
+                data=excel_buffer.getvalue(),
+                file_name=f"{stem}_cleaned.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 width="stretch",
             )
-
-
-# ============================================================
-# DATA QUALITY REPORT
-# ============================================================
+    else:
+        st.info("Run **Clean Dataset Now** in the Clean & Compare tab to unlock CSV and Excel exports.")
 
 st.markdown("---")
-
-st.subheader(
-    "📄 Data Quality Report"
-)
-
-st.write(
-    """
-    Generate a professional text report containing:
-
-    - Dataset summary
-    - Column profile
-    - Missing-value analysis
-    - Duplicate analysis
-    - Potential duplicate analysis
-    - Data-quality issues
-    - Numeric statistics
-    - Categorical statistics
-    - Cleaning results
-    - Recommendations
-    """
-)
-
-if st.button(
-    "📄 Generate Quality Report",
-    width="stretch",
-):
-
-    current_cleaned_df = (
-        st.session_state.get(
-            "cleaned_df"
-        )
-    )
-
-    current_cleaning_log = (
-        st.session_state.get(
-            "cleaning_log"
-        )
-    )
-
-    with st.spinner(
-        "Generating data-quality report..."
-    ):
-
-        report = generate_report(
-            df=df,
-            dataset_name=dataset_name,
-            cleaning_log=current_cleaning_log,
-            cleaned_df=current_cleaned_df,
-        )
-
-    st.session_state[
-        "quality_report"
-    ] = report
-
-    st.success(
-        "✅ Quality report generated successfully!"
-    )
-
-
-# ============================================================
-# REPORT PREVIEW + DOWNLOAD
-# ============================================================
-
-if "quality_report" in st.session_state:
-
-    report = (
-        st.session_state[
-            "quality_report"
-        ]
-    )
-
-    st.markdown("---")
-
-    st.subheader(
-        "👀 Report Preview"
-    )
-
-    with st.expander(
-        "📄 Open Full Report",
-        expanded=True,
-    ):
-
-        st.code(
-            report,
-            language="text",
-        )
-
-    report_filename = (
-        f"{Path(source_filename).stem}"
-        "_data_quality_report.txt"
-    )
-
-    st.download_button(
-        label="⬇️ Download Quality Report",
-        data=report.encode(
-            "utf-8"
-        ),
-        file_name=report_filename,
-        mime="text/plain",
-        width="stretch",
-    )
-
-
-# ============================================================
-# DOWNLOAD CLEANED DATASET
-# ============================================================
-
-if "cleaned_df" in st.session_state:
-
-    cleaned_df = (
-        st.session_state[
-            "cleaned_df"
-        ]
-    )
-
-    st.markdown("---")
-
-    st.subheader(
-        "📥 Download Cleaned Dataset"
-    )
-
-    original_name = (
-        Path(
-            source_filename
-        ).stem
-    )
-
-    # --------------------------------------------------------
-    # CSV
-    # --------------------------------------------------------
-
-    csv_data = (
-        cleaned_df
-        .to_csv(
-            index=False
-        )
-        .encode(
-            "utf-8"
-        )
-    )
-
-    st.download_button(
-        label="⬇️ Download CSV",
-        data=csv_data,
-        file_name=(
-            f"{original_name}"
-            "_cleaned.csv"
-        ),
-        mime="text/csv",
-        width="stretch",
-    )
-
-    # --------------------------------------------------------
-    # Excel
-    # --------------------------------------------------------
-
-    excel_buffer = (
-        io.BytesIO()
-    )
-
-    with pd.ExcelWriter(
-        excel_buffer,
-        engine="openpyxl",
-    ) as writer:
-
-        cleaned_df.to_excel(
-            writer,
-            index=False,
-            sheet_name="CleanedData",
-        )
-
-        if cleaning_log:
-
-            pd.DataFrame(
-                cleaning_log
-            ).to_excel(
-                writer,
-                index=False,
-                sheet_name="CleaningLog",
-            )
-
-    excel_buffer.seek(0)
-
-    st.download_button(
-        label="⬇️ Download Excel",
-        data=(
-            excel_buffer.getvalue()
-        ),
-        file_name=(
-            f"{original_name}"
-            "_cleaned.xlsx"
-        ),
-        mime=(
-            "application/vnd.openxmlformats-"
-            "officedocument.spreadsheetml.sheet"
-        ),
-        width="stretch",
-    )
-
-
-# ============================================================
-# FOOTER
-# ============================================================
-
-st.markdown("---")
-
-st.caption(
-    "Data Cleaning & Quality Platform | "
-    "Python • Pandas • Streamlit • Plotly • SQLite"
-)
+st.caption("DataFlow 3D Studio · Python • Pandas • Plotly 3D • Streamlit • SQLite")
