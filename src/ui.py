@@ -545,18 +545,16 @@ def apply_premium_theme():
 def render_brand(subtitle="3D Data Quality Studio"):
     """Render sidebar brand badge."""
     safe_sub = html.escape(subtitle)
-    st.sidebar.markdown(
-        f"""
-        <div class="premium-brand">
-            <div class="premium-brand-icon">3D</div>
-            <div>
-                <div class="premium-brand-title">DataFlow Studio</div>
-                <div class="premium-brand-subtitle">{safe_sub}</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    brand_html = (
+        '<div class="premium-brand">'
+        '<div class="premium-brand-icon">3D</div>'
+        '<div>'
+        '<div class="premium-brand-title">DataFlow Studio</div>'
+        f'<div class="premium-brand-subtitle">{safe_sub}</div>'
+        '</div>'
+        '</div>'
     )
+    st.sidebar.markdown(brand_html, unsafe_allow_html=True)
 
 
 def render_hero(eyebrow, title, highlighted_title="", description="", pills=None):
@@ -576,29 +574,27 @@ def render_hero(eyebrow, title, highlighted_title="", description="", pills=None
         )
         pills_html = f'<div class="hero-pills">{pill_spans}</div>'
 
-    st.markdown(
-        f"""
-        <div class="hero-3d">
-            <div class="hero-3d-copy">
-                <div class="hero-eyebrow">{safe_eyebrow}</div>
-                <div class="hero-title">{title_html}</div>
-                <div class="hero-description">{safe_desc}</div>
-                {pills_html}
-            </div>
-            <div class="cube-stage" aria-hidden="true">
-                <div class="cube-3d">
-                    <div class="cube-face face-front"></div>
-                    <div class="cube-face face-back"></div>
-                    <div class="cube-face face-right"></div>
-                    <div class="cube-face face-left"></div>
-                    <div class="cube-face face-top"></div>
-                    <div class="cube-face face-bottom"></div>
-                </div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    hero_html = (
+        '<div class="hero-3d">'
+        '<div class="hero-3d-copy">'
+        f'<div class="hero-eyebrow">{safe_eyebrow}</div>'
+        f'<div class="hero-title">{title_html}</div>'
+        f'<div class="hero-description">{safe_desc}</div>'
+        f'{pills_html}'
+        '</div>'
+        '<div class="cube-stage" aria-hidden="true">'
+        '<div class="cube-3d">'
+        '<div class="cube-face face-front"></div>'
+        '<div class="cube-face face-back"></div>'
+        '<div class="cube-face face-right"></div>'
+        '<div class="cube-face face-left"></div>'
+        '<div class="cube-face face-top"></div>'
+        '<div class="cube-face face-bottom"></div>'
+        '</div>'
+        '</div>'
+        '</div>'
     )
+    st.markdown(hero_html, unsafe_allow_html=True)
 
 
 def render_section_header(title, subtitle=""):
@@ -609,32 +605,26 @@ def render_section_header(title, subtitle=""):
         if subtitle
         else ""
     )
-    st.markdown(
-        f"""
-        <div class="section-header">
-            <div>
-                <div class="section-title">{safe_title}</div>
-                {subtitle_html}
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    header_html = (
+        '<div class="section-header"><div>'
+        f'<div class="section-title">{safe_title}</div>'
+        f'{subtitle_html}'
+        '</div></div>'
     )
+    st.markdown(header_html, unsafe_allow_html=True)
 
 
 def render_kpi_card(label, value, description="", icon="✦"):
     """Render a single 3D perspective KPI card."""
-    st.markdown(
-        f"""
-        <div class="kpi-card">
-            <div class="kpi-icon">{html.escape(str(icon))}</div>
-            <div class="kpi-label">{html.escape(str(label))}</div>
-            <div class="kpi-value">{html.escape(str(value))}</div>
-            <div class="kpi-description">{html.escape(str(description))}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    card_html = (
+        '<div class="kpi-card">'
+        f'<div class="kpi-icon">{html.escape(str(icon))}</div>'
+        f'<div class="kpi-label">{html.escape(str(label))}</div>'
+        f'<div class="kpi-value">{html.escape(str(value))}</div>'
+        f'<div class="kpi-description">{html.escape(str(description))}</div>'
+        '</div>'
     )
+    st.markdown(card_html, unsafe_allow_html=True)
 
 
 def render_kpi_row(items):
@@ -657,26 +647,22 @@ def render_workflow_cards(steps):
     cols = st.columns(len(steps))
     for col, step in zip(cols, steps):
         with col:
-            st.markdown(
-                f"""
-                <div class="workflow-step-card">
-                    <div class="workflow-step-num">{html.escape(step['step'])}</div>
-                    <div class="workflow-step-title">{html.escape(step['title'])}</div>
-                    <div class="workflow-step-desc">{html.escape(step['desc'])}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+            card = (
+                '<div class="workflow-step-card">'
+                f'<div class="workflow-step-num">{html.escape(step["step"])}</div>'
+                f'<div class="workflow-step-title">{html.escape(step["title"])}</div>'
+                f'<div class="workflow-step-desc">{html.escape(step["desc"])}</div>'
+                '</div>'
             )
+            st.markdown(card, unsafe_allow_html=True)
 
 
 def render_status_badge(text):
     """Render active dataset status badge."""
-    st.markdown(
-        f"""
-        <div class="status-badge">
-            <span class="status-dot"></span>
-            <span>{html.escape(text)}</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    badge = (
+        '<div class="status-badge">'
+        '<span class="status-dot"></span>'
+        f'<span>{html.escape(text)}</span>'
+        '</div>'
     )
+    st.markdown(badge, unsafe_allow_html=True)

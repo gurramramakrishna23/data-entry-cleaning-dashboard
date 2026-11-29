@@ -91,13 +91,17 @@ render_hero(
 
 with st.sidebar:
     st.subheader("Dataset Source")
+    mode_options = [
+        "🎯 Demo Employee Dataset",
+        "📤 Upload Your Own Dataset",
+    ]
+    saved_mode = st.session_state.get("dataset_mode_choice", mode_options[0])
     dataset_mode = st.radio(
         "Choose input source",
-        [
-            "🎯 Demo Employee Dataset",
-            "📤 Upload Your Own Dataset",
-        ],
+        mode_options,
+        index=mode_options.index(saved_mode) if saved_mode in mode_options else 0,
     )
+    st.session_state["dataset_mode_choice"] = dataset_mode
     st.markdown("---")
     st.caption("Supported Formats: CSV, Excel (.xlsx)")
 
@@ -127,7 +131,21 @@ else:
         help="Upload a CSV or Excel file for 3D inspection and cleaning.",
     )
 
-    if uploaded_file is None:
+    if uploaded_file is not None:
+        try:
+            df = load_dataset(uploaded_file)
+            dataset_name = uploaded_file.name
+            source_filename = uploaded_file.name
+            st.session_state["uploaded_raw_df"] = df
+            st.session_state["uploaded_raw_name"] = uploaded_file.name
+        except ValueError as error:
+            st.error(str(error))
+            st.stop()
+    elif "uploaded_raw_df" in st.session_state:
+        df = st.session_state["uploaded_raw_df"]
+        dataset_name = st.session_state.get("uploaded_raw_name", "Uploaded Dataset")
+        source_filename = dataset_name
+    else:
         st.info("Upload a CSV or Excel file in the sidebar—or select the Demo Dataset—to begin.")
         render_section_header(
             "How the 3D Workspace Flows",
@@ -159,15 +177,7 @@ else:
         )
         st.stop()
 
-    try:
-        df = load_dataset(uploaded_file)
-        dataset_name = uploaded_file.name
-        source_filename = uploaded_file.name
-    except ValueError as error:
-        st.error(str(error))
-        st.stop()
-
-    st.sidebar.success(f"Loaded: {uploaded_file.name}")
+    st.sidebar.success(f"Loaded: {source_filename}")
 
 is_valid, validation_message = validate_dataset(df)
 if not is_valid:

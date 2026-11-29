@@ -35,12 +35,14 @@ def style_plotly_fig(fig, title=None, height=430, is_3d=False):
             "gridcolor": "rgba(148, 163, 184, 0.18)",
             "zerolinecolor": "rgba(148, 163, 184, 0.25)",
             "showbackground": True,
+            "nticks": 5,
+            "tickfont": {"size": 10},
         }
         layout_kwargs["scene"] = {
             "xaxis": axis_style,
             "yaxis": axis_style,
             "zaxis": axis_style,
-            "camera": {"eye": {"x": 1.45, "y": 1.45, "z": 1.05}},
+            "camera": {"eye": {"x": 1.55, "y": 1.45, "z": 1.15}},
         }
     else:
         layout_kwargs["xaxis"] = {"gridcolor": "rgba(148, 163, 184, 0.12)"}
@@ -262,6 +264,28 @@ def create_3d_before_after_chart(original_df, cleaned_df):
     return fig
 
 
+def _is_identifier_like(col_name):
+    name = str(col_name).lower().strip()
+    return any(
+        token in name
+        for token in ("phone", "mobile", "contact", "zip", "postal")
+    ) or name == "id" or name.endswith("_id")
+
+
+def _pick_default_color_column(df, categorical_cols):
+    """Prefer a low-cardinality categorical column (e.g. Department, City) for 3D legends."""
+    best_col = None
+    best_score = 10**9
+    for col in categorical_cols:
+        if _is_identifier_like(col) or "email" in str(col).lower() or "name" in str(col).lower():
+            continue
+        nunique = int(df[col].nunique(dropna=True))
+        if 2 <= nunique <= 12 and nunique < best_score:
+            best_score = nunique
+            best_col = col
+    return best_col or (categorical_cols[0] if categorical_cols else None)
+
+
 def render_3d_data_explorer(df, key_prefix="main"):
     """Render an interactive 3D scatter explorer for dataset exploration."""
     if df is None or df.empty:
@@ -282,10 +306,17 @@ def render_3d_data_explorer(df, key_prefix="main"):
     plot_df = df.copy().reset_index(drop=True)
     plot_df["_row_index"] = plot_df.index + 1
 
+    preferred_numeric = [c for c in numeric_cols if not _is_identifier_like(c)]
+    ordered_defaults = preferred_numeric + ["_row_index"] + [
+        c for c in numeric_cols if c not in preferred_numeric
+    ]
+
     axis_candidates = numeric_cols + ["_row_index"]
-    default_x = numeric_cols[0]
-    default_y = numeric_cols[1] if len(numeric_cols) > 1 else "_row_index"
-    default_z = numeric_cols[2] if len(numeric_cols) > 2 else "_row_index"
+    default_x = ordered_defaults[0]
+    default_y = ordered_defaults[1] if len(ordered_defaults) > 1 else "_row_index"
+    default_z = ordered_defaults[2] if len(ordered_defaults) > 2 else "_row_index"
+
+    default_color_col = _pick_default_color_column(df, categorical_cols)
 
     col1, col2, col3, col4 = st.columns(4)
     with col1:
@@ -311,10 +342,15 @@ def render_3d_data_explorer(df, key_prefix="main"):
         )
     with col4:
         color_options = ["None"] + categorical_cols + numeric_cols
+        default_color_idx = (
+            color_options.index(default_color_col)
+            if default_color_col in color_options
+            else 0
+        )
         color_choice = st.selectbox(
             "Color By",
             color_options,
-            index=1 if categorical_cols else 0,
+            index=default_color_idx,
             key=f"{key_prefix}_3d_color",
         )
 
@@ -335,9 +371,9 @@ def render_3d_data_explorer(df, key_prefix="main"):
         z=z_col,
         color=color_arg,
         color_discrete_sequence=DARK_PALETTE,
-        opacity=0.88,
+        opacity=0.90,
     )
-    fig.update_traces(marker={"size": 6, "line": {"width": 0.5, "color": "#0F172A"}})
+    fig.update_traces(marker={"size": 7, "line": {"width": 0.8, "color": "#0F172A"}})
     style_plotly_fig(
         fig,
         title=f"Interactive 3D Scatter Explorer ({x_col} × {y_col} × {z_col})",
